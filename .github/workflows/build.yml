@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: ⬇️ Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: ⚙️ Setup Java
         uses: actions/setup-java@v5
@@ -45,7 +45,7 @@ jobs:
       - name: "Echo SHA-256 sums"
         run: cat androidApp/build/outputs/apk/release/SHA256SUMS.txt
       - name: 📦 Upload Build Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-release
           # Include both the APK and the SHA-256 sums
