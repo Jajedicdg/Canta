@@ -33,11 +33,18 @@ jobs:
         run: ./gradlew :packages:desktopTest :composeApp:desktopTest
 
       - name: 🏗️ Verify debug build
-        run: ./gradlew :androidApp:assembleDebug :desktopApp:desktopJar :webApp:wasmJsBrowserDistribution
+        run: ./gradlew :androidApp:assembleDebug :gameCheckApp:assembleDebug :desktopApp:desktopJar :webApp:wasmJsBrowserDistribution
 
       - name: 📦 Upload debug APK
         uses: actions/upload-artifact@v7
         with:
           name: app-debug
           path: androidApp/build/outputs/apk/debug/*.apk
+          retention-days: 7
+
+      - name: 📦 Upload GameCheck test APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: gamecheck-debug
+          path: gameCheckApp/build/outputs/apk/debug/*.apk
           retention-days: 7
