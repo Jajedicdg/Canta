@@ -2,15 +2,18 @@ package io.github.samolego.gamecheck;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.text.InputFilter;
 import android.view.Display;
 import android.view.View;
 import android.view.WindowManager;
@@ -19,11 +22,15 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -32,6 +39,8 @@ public final class MainActivity extends Activity {
     private static final String PREFS = "gamecheck";
     private static final String ACTIVE_SESSION = "active_session";
     private static final String HISTORY = "history";
+    private static final String PENDING_EXPORT_STATE = "pending_csv_export";
+    private static final int EXPORT_REQUEST = 1;
     private static final int BACKGROUND = Color.rgb(16, 21, 34);
     private static final int CARD = Color.rgb(28, 36, 54);
     private static final int TEXT = Color.rgb(238, 242, 255);
@@ -40,18 +49,29 @@ public final class MainActivity extends Activity {
 
     private LinearLayout content;
     private EditText gameNameInput;
+    private EditText sessionNoteInput;
     private TextView statusText;
     private TextView liveSnapshotText;
     private TextView resultText;
     private TextView historyText;
+    private String pendingCsvExport;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            pendingCsvExport = savedInstanceState.getString(PENDING_EXPORT_STATE);
+        }
         getWindow().setStatusBarColor(BACKGROUND);
         getWindow().setNavigationBarColor(BACKGROUND);
         buildScreen();
         render();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        outState.putString(PENDING_EXPORT_STATE, pendingCsvExport);
+        super.onSaveInstanceState(outState);
     }
 
     private void buildScreen() {
@@ -82,6 +102,18 @@ public final class MainActivity extends Activity {
         gameNameInput.setTextColor(TEXT);
         content.addView(gameNameInput, matchWrap());
 
+        sessionNoteInput = new EditText(this);
+        sessionNoteInput.setHint("Notatka, np. ustawienia grafiki lub przycięcia");
+        sessionNoteInput.setHintTextColor(MUTED);
+        sessionNoteInput.setTextColor(TEXT);
+        sessionNoteInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        sessionNoteInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
+        sessionNoteInput.setMinLines(2);
+        sessionNoteInput.setMaxLines(4);
+        content.addView(sessionNoteInput, matchWrap());
+
         statusText = addCardBody("");
         Button startButton = makeButton("Rozpocznij sesję", ACCENT, BACKGROUND);
         startButton.setOnClickListener(v -> startSession());
@@ -95,6 +127,9 @@ public final class MainActivity extends Activity {
         addSpacer(16);
         addCardTitle("Ostatnie sesje");
         historyText = addCardBody("");
+        Button exportButton = makeButton("Eksportuj raport CSV", CARD, TEXT);
+        exportButton.setOnClickListener(v -> exportHistory());
+        content.addView(exportButton, matchWrap());
 
         addSpacer(16);
         addCardTitle("Ważne ograniczenia");
@@ -120,6 +155,7 @@ public final class MainActivity extends Activity {
                     Math.max(0, System.currentTimeMillis() - startedAt))
                     + ". Wróć tu po grze i zakończ pomiar.");
             gameNameInput.setText(name);
+            sessionNoteInput.setText(active.optString("note", ""));
         }
 
         historyText.setText(formatHistory());
@@ -133,10 +169,12 @@ public final class MainActivity extends Activity {
         }
         String game = gameNameInput.getText().toString().trim();
         if (game.isEmpty()) game = "Gra";
+        String note = sessionNoteInput.getText().toString().trim();
         Snapshot before = readSnapshot();
         JSONObject session = before.toJson();
         try {
             session.put("game", game);
+            session.put("note", note);
             session.put("startedAt", System.currentTimeMillis());
             session.put("startedElapsed", SystemClock.elapsedRealtime());
         } catch (JSONException e) {
@@ -165,15 +203,32 @@ public final class MainActivity extends Activity {
         } else {
             duration = Math.max(0, System.currentTimeMillis() - active.optLong("startedAt"));
         }
-        String game = active.optString("game", "Gra");
-        String summary = createSummary(game, duration, before, after);
-        saveHistory(summary);
+        JSONObject session = new JSONObject();
+        long finishedAt = System.currentTimeMillis();
+        try {
+            session.put("game", active.optString("game", "Gra"));
+            session.put("note", active.optString("note", ""));
+            session.put("startedAt", active.optLong("startedAt", finishedAt - duration));
+            session.put("finishedAt", finishedAt);
+            session.put("durationMs", duration);
+            session.put("before", before.toJson());
+            session.put("after", after.toJson());
+            saveHistory(session);
+        } catch (JSONException e) {
+            statusText.setText("Nie udało się zapisać pomiaru. Sesja pozostała aktywna.");
+            return;
+        }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(ACTIVE_SESSION).apply();
-        resultText.setText(summary);
+        resultText.setText(createSummary(session));
+        sessionNoteInput.setText("");
         render();
     }
 
-    private String createSummary(String game, long duration, Snapshot before, Snapshot after) {
+    private String createSummary(JSONObject session) {
+        Snapshot before = Snapshot.fromJson(session.optJSONObject("before") == null
+                ? new JSONObject() : session.optJSONObject("before"));
+        Snapshot after = Snapshot.fromJson(session.optJSONObject("after") == null
+                ? new JSONObject() : session.optJSONObject("after"));
         String batteryChange = before.batteryPercent >= 0 && after.batteryPercent >= 0
                 ? formatSigned(after.batteryPercent - before.batteryPercent) + " pp"
                 : "brak danych";
@@ -183,9 +238,12 @@ public final class MainActivity extends Activity {
         String memoryChange = before.availableRamMb >= 0 && after.availableRamMb >= 0
                 ? formatSigned(after.availableRamMb - before.availableRamMb) + " MB wolnej RAM"
                 : "brak danych";
-        return game + " · " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                .format(new Date()) + "\n"
-                + "Czas: " + formatDuration(duration) + "\n"
+        String note = session.optString("note", "").trim();
+        return session.optString("game", "Gra") + " · "
+                + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                .format(new Date(session.optLong("finishedAt", System.currentTimeMillis()))) + "\n"
+                + (note.isEmpty() ? "" : "Notatka: " + note + "\n")
+                + "Czas: " + formatDuration(session.optLong("durationMs", 0)) + "\n"
                 + "Bateria: " + formatPercent(before.batteryPercent) + " → "
                 + formatPercent(after.batteryPercent) + " (" + batteryChange + ")\n"
                 + "Temperatura baterii: " + formatTemp(before.batteryTempC) + " → "
@@ -198,37 +256,162 @@ public final class MainActivity extends Activity {
                 + after.thermalStatus;
     }
 
-    private void saveHistory(String summary) {
-        JSONArray history;
-        try {
-            history = new JSONArray(getSharedPreferences(PREFS, MODE_PRIVATE)
-                    .getString(HISTORY, "[]"));
-        } catch (JSONException e) {
-            history = new JSONArray();
-        }
-        history.put(summary);
+    private void saveHistory(JSONObject session) throws JSONException {
+        JSONArray history = readHistory();
+        history.put(session);
         JSONArray trimmed = new JSONArray();
         for (int i = Math.max(0, history.length() - 5); i < history.length(); i++) {
-            trimmed.put(history.optString(i));
+            trimmed.put(history.opt(i));
         }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString(HISTORY, trimmed.toString())
                 .apply();
     }
 
+    private JSONArray readHistory() throws JSONException {
+        return new JSONArray(getSharedPreferences(PREFS, MODE_PRIVATE).getString(HISTORY, "[]"));
+    }
+
     private String formatHistory() {
         try {
-            JSONArray history = new JSONArray(getSharedPreferences(PREFS, MODE_PRIVATE)
-                    .getString(HISTORY, "[]"));
+            JSONArray history = readHistory();
             if (history.length() == 0) return "Brak zapisanych sesji.";
             StringBuilder result = new StringBuilder();
             for (int i = history.length() - 1; i >= 0; i--) {
                 if (result.length() > 0) result.append("\n\n──────────\n\n");
-                result.append(history.optString(i));
+                Object item = history.opt(i);
+                result.append(item instanceof JSONObject
+                        ? createSummary((JSONObject) item) : String.valueOf(item));
             }
             return result.toString();
         } catch (JSONException e) {
             return "Nie można odczytać historii pomiarów.";
+        }
+    }
+
+    private void exportHistory() {
+        try {
+            JSONArray history = readHistory();
+            if (history.length() == 0) {
+                statusText.setText("Brak zapisanych sesji do eksportu.");
+                return;
+            }
+            pendingCsvExport = createCsv(history);
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("text/csv");
+            intent.putExtra(Intent.EXTRA_TITLE, "gamecheck-sesje.csv");
+            startActivityForResult(intent, EXPORT_REQUEST);
+        } catch (JSONException e) {
+            statusText.setText("Nie można odczytać historii do eksportu.");
+        } catch (ActivityNotFoundException e) {
+            pendingCsvExport = null;
+            statusText.setText("Nie znaleziono aplikacji do zapisania pliku.");
+        }
+    }
+
+    private String createCsv(JSONArray history) {
+        StringBuilder csv = new StringBuilder();
+        appendCsvRow(csv, "Gra", "Notatka", "Rozpoczęcie", "Zakończenie", "Czas (min)",
+                "Bateria start (%)", "Bateria koniec (%)", "Temp. baterii start (°C)",
+                "Temp. baterii koniec (°C)", "Dostępna RAM start (MB)",
+                "Dostępna RAM koniec (MB)", "Odświeżanie start (Hz)",
+                "Odświeżanie koniec (Hz)", "Stan termiczny start", "Stan termiczny koniec",
+                "Podsumowanie");
+        for (int i = history.length() - 1; i >= 0; i--) {
+            Object item = history.opt(i);
+            if (!(item instanceof JSONObject)) {
+                appendCsvRow(csv, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
+                        String.valueOf(item));
+                continue;
+            }
+            JSONObject session = (JSONObject) item;
+            JSONObject beforeJson = session.optJSONObject("before");
+            JSONObject afterJson = session.optJSONObject("after");
+            Snapshot before = Snapshot.fromJson(beforeJson == null ? new JSONObject() : beforeJson);
+            Snapshot after = Snapshot.fromJson(afterJson == null ? new JSONObject() : afterJson);
+            long startedAt = session.optLong("startedAt", 0);
+            long finishedAt = session.optLong("finishedAt", 0);
+            appendCsvRow(csv,
+                    session.optString("game", "Gra"),
+                    session.optString("note", ""),
+                    formatCsvDate(startedAt),
+                    formatCsvDate(finishedAt),
+                    formatCsvNumber(session.optLong("durationMs", 0) / 60_000.0),
+                    csvInteger(before.batteryPercent),
+                    csvInteger(after.batteryPercent),
+                    csvFloat(before.batteryTempC),
+                    csvFloat(after.batteryTempC),
+                    csvInteger(before.availableRamMb),
+                    csvInteger(after.availableRamMb),
+                    csvFloat(before.refreshHz),
+                    csvFloat(after.refreshHz),
+                    before.thermalStatus,
+                    after.thermalStatus,
+                    createSummary(session));
+        }
+        return csv.toString();
+    }
+
+    private static void appendCsvRow(StringBuilder csv, String... values) {
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) csv.append(',');
+            String value = values[i] == null ? "" : values[i];
+            int firstNonWhitespace = 0;
+            while (firstNonWhitespace < value.length()
+                    && Character.isWhitespace(value.charAt(firstNonWhitespace))) {
+                firstNonWhitespace++;
+            }
+            if (firstNonWhitespace < value.length()
+                    && "=+-@\t\r".indexOf(value.charAt(firstNonWhitespace)) >= 0) {
+                value = "'" + value;
+            }
+            csv.append('"').append(value.replace("\"", "\"\"")).append('"');
+        }
+        csv.append("\r\n");
+    }
+
+    private static String formatCsvDate(long millis) {
+        return millis > 0
+                ? DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                .format(new Date(millis))
+                : "";
+    }
+
+    private static String formatCsvNumber(double value) {
+        return String.format(Locale.US, "%.1f", value);
+    }
+
+    private static String csvInteger(int value) {
+        return value >= 0 ? Integer.toString(value) : "";
+    }
+
+    private static String csvFloat(float value) {
+        return value >= 0 ? String.format(Locale.US, "%.1f", value) : "";
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != EXPORT_REQUEST) return;
+        String csv = pendingCsvExport;
+        pendingCsvExport = null;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (csv == null) {
+            statusText.setText("Nie udało się przygotować raportu.");
+            return;
+        }
+        Uri uri = data.getData();
+        try (OutputStream output = getContentResolver().openOutputStream(uri)) {
+            if (output == null) throw new IOException("Nie można otworzyć pliku.");
+            output.write("\uFEFF".getBytes(StandardCharsets.UTF_8));
+            output.write(csv.getBytes(StandardCharsets.UTF_8));
+            statusText.setText("Raport CSV został zapisany.");
+            Toast.makeText(this, "Zapisano raport CSV", Toast.LENGTH_SHORT).show();
+        } catch (IOException e) {
+            statusText.setText("Nie udało się zapisać raportu CSV.");
+            Toast.makeText(this, "Błąd zapisu raportu CSV", Toast.LENGTH_LONG).show();
         }
     }
 

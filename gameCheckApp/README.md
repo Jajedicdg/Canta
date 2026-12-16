@@ -10,6 +10,7 @@ without root or Shizuku.
 - current display refresh rate (Hz)
 - Android thermal status when the device exposes it
 - session duration
+- a user-entered note for game settings or observed stutters
 
 It does not run a background service, access other apps, measure game FPS/CPU/GPU
 temperature, change device settings, or send data anywhere. The refresh rate is
@@ -19,6 +20,10 @@ stored locally in the app's private preferences.
 For Private Space testing, install both GameCheck and the game in that profile.
 Start a measurement, switch to the game, then return to GameCheck and finish it.
 The result compares start/end snapshots only; it is not continuous monitoring.
+Each saved session includes the game name and optional note. Use **Eksportuj raport
+CSV** to choose where to save a spreadsheet-friendly report of the last five
+sessions. Export happens only after tapping the button and choosing a destination;
+it requires no storage permission.
 
 ## Build
 
