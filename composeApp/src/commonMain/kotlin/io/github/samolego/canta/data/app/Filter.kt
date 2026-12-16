@@ -19,6 +19,9 @@ class Filter(
          */
         val any: Filter = Filter(name = "Any", shouldShow = { true })
 
+        val recommended: Filter
+            get() = availableFilters.first { it.badgeInfo == AppBadgeInfo.RECOMMENDED }
+
         val user = Filter(name = "User", shouldShow = { app -> !app.isSystemApp })
 
         /**

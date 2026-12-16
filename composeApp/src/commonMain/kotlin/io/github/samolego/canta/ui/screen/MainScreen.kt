@@ -204,6 +204,7 @@ private fun MainDialogs(
         null -> {}
         is MainDialog.ConfirmUninstall -> UninstallAppsDialog(
             appCount = dialog.appCount,
+            appNames = dialog.appNames,
             canResetToFactory = dialog.canResetToFactory,
             onDismiss = mainViewModel::dismissDialog,
             onAgree = mainViewModel::onUninstallConfirmed,

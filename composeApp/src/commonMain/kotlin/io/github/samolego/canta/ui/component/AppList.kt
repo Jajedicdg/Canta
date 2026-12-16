@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.app.Filter
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
@@ -167,6 +168,23 @@ fun AppList(
                             }
                         }
                     }
+                )
+            }
+
+            val recommendationsSelected =
+                appListModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED
+            if (
+                appType == AppsType.INSTALLED &&
+                appListModel.searchQuery.isBlank() &&
+                (appListModel.selectedFilter == Filter.any || recommendationsSelected)
+            ) {
+                CleanupGuideCard(
+                    recommendationsSelected = recommendationsSelected,
+                    canShowRecommended = !appListModel.isLoadingBadges,
+                    onShowRecommended = {
+                        appListModel.selectedApps.clear()
+                        appListModel.selectedFilter = Filter.recommended
+                    },
                 )
             }
 

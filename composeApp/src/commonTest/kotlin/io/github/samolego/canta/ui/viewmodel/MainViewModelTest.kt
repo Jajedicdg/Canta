@@ -87,7 +87,14 @@ class MainViewModelTest {
         appList.selectedApps.add("com.a")
 
         main.applyToSelected(AppsType.INSTALLED)
-        assertEquals(MainDialog.ConfirmUninstall(appCount = 1, canResetToFactory = true), main.dialog)
+        assertEquals(
+            MainDialog.ConfirmUninstall(
+                appCount = 1,
+                appNames = listOf("a"),
+                canResetToFactory = true,
+            ),
+            main.dialog,
+        )
         assertTrue(handler.uninstallCalls.isEmpty(), "nothing happens before confirming")
 
         main.onUninstallConfirmed(resetToFactory = true)

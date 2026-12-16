@@ -14,6 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.badge_description_advanced
+import io.github.samolego.canta.generated.resources.badge_description_expert
+import io.github.samolego.canta.generated.resources.badge_description_recommended
+import io.github.samolego.canta.generated.resources.badge_description_system
+import io.github.samolego.canta.generated.resources.badge_description_unsafe
 import io.github.samolego.canta.generated.resources.got_it
 import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.CantaDialog
@@ -37,7 +42,15 @@ fun ExplainBadgesDialog(
                 Row(modifier = Modifier.padding(vertical = 8.dp).fillMaxWidth()) {
                     Box(modifier = Modifier.weight(2f)) { AppBadge(type = badgeInfo) }
                     Text(
-                        badgeInfo.description,
+                        stringResource(
+                            when (badgeInfo) {
+                                AppBadgeInfo.RECOMMENDED -> Res.string.badge_description_recommended
+                                AppBadgeInfo.ADVANCED -> Res.string.badge_description_advanced
+                                AppBadgeInfo.EXPERT -> Res.string.badge_description_expert
+                                AppBadgeInfo.UNSAFE -> Res.string.badge_description_unsafe
+                                AppBadgeInfo.SYSTEM -> Res.string.badge_description_system
+                            }
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(3f)
                     )

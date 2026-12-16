@@ -28,6 +28,8 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.only_system
+import io.github.samolego.canta.generated.resources.recommended
+import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 
 @Composable
@@ -64,7 +66,11 @@ fun FiltersMenu(
 
         // Filter submenu trigger
         FilterChip(
-                text = appListViewModel.selectedFilter.name,
+                text = if (appListViewModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED) {
+                    stringResource(Res.string.recommended)
+                } else {
+                    appListViewModel.selectedFilter.name
+                },
                 isSelected = filtersMenu,
                 onClick = { filtersMenu = !filtersMenu },
                 trailingContent = {
@@ -79,7 +85,11 @@ fun FiltersMenu(
         if (filtersMenu) {
             Filter.availableFilters.forEach { filter ->
                 FilterChip(
-                        text = filter.name,
+                        text = if (filter.badgeInfo == AppBadgeInfo.RECOMMENDED) {
+                            stringResource(Res.string.recommended)
+                        } else {
+                            filter.name
+                        },
                         isSelected = appListViewModel.selectedFilter == filter,
                         onClick = {
                             appListViewModel.selectedFilter = filter
