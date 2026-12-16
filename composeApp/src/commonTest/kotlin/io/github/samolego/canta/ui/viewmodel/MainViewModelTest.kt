@@ -90,7 +90,7 @@ class MainViewModelTest {
         assertEquals(
             MainDialog.ConfirmUninstall(
                 appCount = 1,
-                appNames = listOf("com.a"),
+                appNames = listOf("a"),
                 canResetToFactory = true,
             ),
             main.dialog,
