@@ -9,9 +9,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.are_you_sure_to_uninstall_apps
+import io.github.samolego.canta.generated.resources.apps_to_remove
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.ok
 import io.github.samolego.canta.generated.resources.reset_to_factory_version
+import io.github.samolego.canta.generated.resources.uninstall_review_warning
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CheckboxRow
 import org.jetbrains.compose.resources.stringResource
@@ -19,6 +21,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun UninstallAppsDialog(
     appCount: Int,
+    appNames: List<String>,
     canResetToFactory: Boolean = false,
     onDismiss: () -> Unit,
     onAgree: (resetToFactory: Boolean) -> Unit,
@@ -27,12 +30,16 @@ fun UninstallAppsDialog(
 
     CantaDialog(
         onDismissRequest = onDismiss,
+        scrollable = true,
         buttons = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             TextButton(onClick = { onAgree(resetToFactory) }) { Text(stringResource(Res.string.ok)) }
         },
     ) {
         Text(stringResource(Res.string.are_you_sure_to_uninstall_apps, appCount))
+        Text(stringResource(Res.string.apps_to_remove))
+        Text(appNames.joinToString(separator = "\n") { "• $it" })
+        Text(stringResource(Res.string.uninstall_review_warning))
         if (canResetToFactory) {
             CheckboxRow(
                 checked = resetToFactory,

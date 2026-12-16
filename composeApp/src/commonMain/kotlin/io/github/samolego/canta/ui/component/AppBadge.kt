@@ -23,7 +23,12 @@ import androidx.compose.ui.text.TextStyle
 import io.github.samolego.canta.APP_NAME
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.badge_advanced
 import io.github.samolego.canta.generated.resources.badge_disabled
+import io.github.samolego.canta.generated.resources.badge_expert
+import io.github.samolego.canta.generated.resources.badge_system
+import io.github.samolego.canta.generated.resources.badge_unsafe
+import io.github.samolego.canta.generated.resources.recommended
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,7 +36,15 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun AppBadge(type: AppBadgeInfo) {
     AppBadgeContent(
-        label = type.name,
+        label = stringResource(
+            when (type) {
+                AppBadgeInfo.RECOMMENDED -> Res.string.recommended
+                AppBadgeInfo.ADVANCED -> Res.string.badge_advanced
+                AppBadgeInfo.EXPERT -> Res.string.badge_expert
+                AppBadgeInfo.UNSAFE -> Res.string.badge_unsafe
+                AppBadgeInfo.SYSTEM -> Res.string.badge_system
+            }
+        ),
         icon = type.icon,
         color = type.badgeColor
     )

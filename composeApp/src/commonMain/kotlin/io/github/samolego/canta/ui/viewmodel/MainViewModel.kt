@@ -24,7 +24,11 @@ import org.jetbrains.compose.resources.getString
 
 /** The dialog the main screen is showing; at most one at a time. */
 sealed interface MainDialog {
-    data class ConfirmUninstall(val appCount: Int, val canResetToFactory: Boolean) : MainDialog
+    data class ConfirmUninstall(
+        val appCount: Int,
+        val appNames: List<String>,
+        val canResetToFactory: Boolean,
+    ) : MainDialog
     data class Success(val count: Int, val isReinstall: Boolean) : MainDialog
     data class OperationIncomplete(val succeeded: Int, val unconfirmedPackages: List<String>, val isReinstall: Boolean) : MainDialog
     data object ShizukuSetup : MainDialog
@@ -104,8 +108,10 @@ class MainViewModel(
         if (type == AppsType.INSTALLED && settings.confirmBeforeUninstallFlow.first()) {
             val selected = appList.selectedApps.toList()
             if (selected.isEmpty()) return
+            val appNames = appList.apps.associate { it.packageName to it.name }
             dialog = MainDialog.ConfirmUninstall(
                 appCount = selected.size,
+                appNames = selected.map { appNames[it] ?: it },
                 canResetToFactory = selected.any { handler.canResetToFactory(it) },
             )
         } else {

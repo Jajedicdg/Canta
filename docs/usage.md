@@ -14,6 +14,12 @@ description: Usage instructions for Canta.
   </div>
 </div>
 
+### Start with recommendations
+
+On the installed apps tab, choose **Show recommended apps** to see community-recommended apps. Open an app to read its description before selecting it. Recommendations are not a guarantee of safety or of improved performance on every device.
+
+The confirmation dialog lists the apps selected for removal. Removed apps can be restored from the **Uninstalled apps** tab.
+
 ### 2. Select Apps to Uninstall
 <div class="screenshot-grid">
   <div class="screenshot-item">
